@@ -1,0 +1,123 @@
+# ShardingSphere 分库分表配置
+
+dataSources:
+  # 用户库 - 分库
+  user_db_0:
+    dataSourceClassName: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/user_db_0?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  
+  user_db_1:
+    dataSourceClassName: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/user_db_1?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  
+  # 订单库 - 分库
+  order_db_0:
+    dataSourceClassName: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/order_db_0?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  
+  order_db_1:
+    dataSourceClassName: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/order_db_1?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  
+  # 商品库
+  product_db:
+    dataSourceClassName: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/product_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  
+  # 营销库
+  marketing_db:
+    dataSourceClassName: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/marketing_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+  
+  # 支付库
+  payment_db:
+    dataSourceClassName: com.alibaba.druid.pool.DruidDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/payment_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root
+
+rules:
+  # 分片规则
+  - !SHARDING
+    tables:
+      # 用户表分片规则
+      user_info:
+        actualDataNodes: user_db_${0..1}.user_info_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: id
+            shardingAlgorithmName: user_db_inline
+        tableStrategy:
+          standard:
+            shardingColumn: id
+            shardingAlgorithmName: user_table_inline
+        keyGenerateStrategy:
+          column: id
+          keyGeneratorName: snowflake
+      
+      # 订单表分片规则
+      order_info:
+        actualDataNodes: order_db_${0..1}.order_info_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: user_id
+            shardingAlgorithmName: order_db_inline
+        tableStrategy:
+          standard:
+            shardingColumn: id
+            shardingAlgorithmName: order_table_inline
+        keyGenerateStrategy:
+          column: id
+          keyGeneratorName: snowflake
+    
+    # 分片算法
+    shardingAlgorithms:
+      user_db_inline:
+        type: INLINE
+        props:
+          algorithm-expression: user_db_${id % 2}
+      
+      user_table_inline:
+        type: INLINE
+        props:
+          algorithm-expression: user_info_${id % 2}
+      
+      order_db_inline:
+        type: INLINE
+        props:
+          algorithm-expression: order_db_${user_id % 2}
+      
+      order_table_inline:
+        type: INLINE
+        props:
+          algorithm-expression: order_info_${id % 2}
+    
+    # 主键生成策略
+    keyGenerators:
+      snowflake:
+        type: SNOWFLAKE
+        props:
+          worker-id: 1
+
+props:
+  sql-show: true
+

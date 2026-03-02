@@ -1,0 +1,161 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+
+---
+# Gateway Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-gateway
+  namespace: platform
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: platform-gateway
+  template:
+    metadata:
+      labels:
+        app: platform-gateway
+    spec:
+      containers:
+      - name: gateway
+        image: platform-gateway:1.0.0
+        ports:
+        - containerPort: 8080
+        env:
+        - name: JAVA_OPTS
+          value: "-Xms512m -Xmx1024m -javaagent:/skywalking/agent/skywalking-agent.jar"
+        - name: SW_AGENT_NAME
+          value: "platform-gateway"
+        - name: SW_AGENT_COLLECTOR_BACKEND_SERVICES
+          value: "skywalking-oap:11800"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+          initialDelaySeconds: 60
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 5
+
+---
+# Gateway Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-gateway
+  namespace: platform
+spec:
+  type: LoadBalancer
+  ports:
+  - port: 8080
+    targetPort: 8080
+  selector:
+    app: platform-gateway
+
+---
+# Marketing Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform-marketing
+  namespace: platform
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: platform-marketing
+  template:
+    metadata:
+      labels:
+        app: platform-marketing
+    spec:
+      containers:
+      - name: marketing
+        image: platform-marketing:1.0.0
+        ports:
+        - containerPort: 8084
+        env:
+        - name: JAVA_OPTS
+          value: "-Xms512m -Xmx1024m -javaagent:/skywalking/agent/skywalking-agent.jar"
+        - name: SW_AGENT_NAME
+          value: "platform-marketing"
+        - name: SW_AGENT_COLLECTOR_BACKEND_SERVICES
+          value: "skywalking-oap:11800"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8084
+          initialDelaySeconds: 60
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8084
+          initialDelaySeconds: 30
+          periodSeconds: 5
+
+---
+# Marketing Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-marketing
+  namespace: platform
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8084
+    targetPort: 8084
+  selector:
+    app: platform-marketing
+
+---
+# HPA - 水平自动扩缩容
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: platform-marketing-hpa
+  namespace: platform
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: platform-marketing
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
